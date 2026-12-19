@@ -1,0 +1,41 @@
+{
+  "schema": {
+    "signIn": {
+      "type": "web_auth_capture",
+      "title": "Sign in with Coway IOCare",
+      "description": "Sign in in the browser (including any two-step check or password change), then save immediately. Doimus captures the one-time sign-in code; your password is not stored.",
+      "buttonLabel": "Sign in with Coway",
+      "doneLabel": "Signed in — save now to use the code",
+      "url": "https://id.coway.com/auth/realms/cw-account/protocol/openid-connect/auth?auth_type=0&response_type=code&client_id=cwid-prd-iocare-20240327&ui_locales=en-US&dvc_cntry_id=US&redirect_uri=https%3A%2F%2Fiocare-redirect.iot.coway.com%2Fredirect_bridge.html",
+      "successUrlContains": "redirect_bridge.html",
+      "extractScript": "(function(){try{if(!/redirect_bridge\\.html/.test(location.href))return null;var c=new URL(location.href).searchParams.get('code');if(!c)return null;c=c.split('#')[0].trim();if(!c)return null;return JSON.stringify({authCode:c});}catch(e){return null;}})()"
+    },
+    "authCode": {
+      "title": "One-time sign-in code",
+      "type": "string",
+      "format": "password",
+      "advanced": true,
+      "description": "Filled automatically when you sign in above. Single-use — save immediately. Leave empty when signing in with email and password below."
+    },
+    "username": {
+      "type": "string",
+      "title": "Coway IOCare Username",
+      "placeholder": "you@example.com",
+      "description": "Your Coway IOCare account email — only needed if you do not use the browser sign-in above.",
+      "helpUrl": "https://id.coway.com"
+    },
+    "password": {
+      "type": "string",
+      "title": "Coway IOCare Password",
+      "format": "password",
+      "description": "Only needed if you do not use the browser sign-in above. Stored encrypted on your hub."
+    },
+    "pollInterval": {
+      "type": "integer",
+      "title": "Poll Interval (seconds)",
+      "default": 30,
+      "advanced": true,
+      "description": "How often the plugin refreshes purifier status."
+    }
+  }
+}
