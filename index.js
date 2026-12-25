@@ -187,12 +187,12 @@ class DeviceController {
     if (!this.data) return;
     const { prodStatus, IAQ } = this.data;
 
-    this._pushIfChanged("fan", this.deviceId, buildFanState(prodStatus), "_lastFanState");
-    this._pushIfChanged("aqi", this.aqiDeviceId, buildAqiState(IAQ), "_lastAqiState");
-    this._pushIfChanged("filter", this.aqiDeviceId, buildFilterState(this.data.filterList), "_lastFilterState");
+    this._pushIfChanged(this.deviceId, buildFanState(prodStatus), "_lastFanState");
+    this._pushIfChanged(this.aqiDeviceId, buildAqiState(IAQ), "_lastAqiState");
+    this._pushIfChanged(this.aqiDeviceId, buildFilterState(this.data.filterList), "_lastFilterState");
   }
 
-  _pushIfChanged(key, deviceId, state, lastKey) {
+  _pushIfChanged(deviceId, state, lastKey) {
     if (!this[lastKey] || Object.keys(state).some(k => state[k] !== this[lastKey][k])) {
       this.api.updateDeviceState(deviceId, state);
       this[lastKey] = { ...state };

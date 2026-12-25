@@ -46,17 +46,16 @@ const DEFAULT_HEADERS = {
 };
 
 class IOCareClient {
-  constructor(username, password, log) {
-    const cfg = username && typeof username === "object" ? username : null;
-    this.username = cfg ? cfg.username || null : username;
-    this.password = cfg ? cfg.password || null : password;
-    this.authCode = cfg ? cfg.authCode || null : null;
-    this.log = cfg ? cfg.log || {} : log;
-    this.fetchImpl = (cfg && cfg.fetchImpl) || fetch;
-    this._canPersist = !cfg || cfg.persistSession !== false;
+  constructor(cfg = {}) {
+    this.username = cfg.username || null;
+    this.password = cfg.password || null;
+    this.authCode = cfg.authCode || null;
+    this.log = cfg.log || {};
+    this.fetchImpl = cfg.fetchImpl || fetch;
+    this._canPersist = cfg.persistSession !== false;
     this.accessToken = null;
     this.refreshToken = null;
-    const session = cfg && cfg.session !== undefined ? cfg.session : loadSession();
+    const session = cfg.session !== undefined ? cfg.session : loadSession();
     if (session) {
       const matches =
         this.authCode
