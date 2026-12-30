@@ -14,43 +14,77 @@ test("fan speed maps to the vendor's five air-volume steps", () => {
   assert.strictEqual(plugin.__volumeToRotationSpeed("0"), 0);
 });
 
-test("fan state comes from the vendor's power, mode and air-volume registers", () => {
+test("fan state comes from the IoCare+ status attribute registers", () => {
   assert.deepStrictEqual(
-    plugin.__buildFanState({ power: "1", mode: "2", airVolume: "3" }),
-    { on: true, active: true, mode: "2", rotation_speed: 75 },
+    plugin.__buildFanState({ "0001": 1, "0002": 2, "0003": 0 }),
+    { on: true, active: true, mode: "2", rotation_speed: 0 },
   );
   assert.deepStrictEqual(
-    plugin.__buildFanState({ power: "0", mode: "0", airVolume: "0" }),
-    { on: false, active: false, mode: "0", rotation_speed: 0 },
+    plugin.__buildFanState({ "0001": 0, "0002": 0, "0003": 2 }),
+    { on: false, active: false, mode: "0", rotation_speed: 50 },
   );
-});
-
-test("filter life is read from the live vendor filter list", () => {
-  assert.deepStrictEqual(
-    plugin.__buildFilterState([
-      { sort: 1, filterPer: 9, filterName: "pre" },
-      { sort: 2, filterPer: 5, filterName: "max2" },
-    ]),
-    { pre_filter_life: 9, max2_filter_life: 5 },
-  );
-  assert.deepStrictEqual(plugin.__buildFilterState(undefined), {});
-});
-
-test("AQI uses the vendor grade, with a PM fallback and no invented values", () => {
-  assert.deepStrictEqual(
-    plugin.__buildAqiState({ inairquality: "2", dustpm25: "31", dustpm10: "12" }),
-    { aqi_present: true, pm25: 31, pm10: 12 },
-  );
-  assert.deepStrictEqual(
-    plugin.__buildAqiState({ inairquality: "", dustpm25: "12", dustpm10: "8" }),
-    { aqi_present: true, pm25: 12, pm10: 8 },
-  );
-  assert.deepStrictEqual(plugin.__buildAqiState({}), {
-    aqi_present: false,
-    pm25: null,
-    pm10: null,
+  assert.deepStrictEqual(plugin.__buildFanState({}), {
+    on: false,
+    active: false,
+    mode: "0",
+    rotation_speed: 0,
   });
-  assert.deepStrictEqual(plugin.__buildAqiState(undefined), {
+});
+
+test("filter life is read from IoCare+ supplies with a sensor-derived fallback", () => {
+  // The 250S Pre-Filter is INITIAL: the IoCare+ app says "Use Start Date
+  // Registration Required", so we must not show its 0% as "replace now".
+  assert.deepStrictEqual(
+    plugin.__buildFilterState(
+      [
+        { supplyNm: "Pre-Filter", preFilterYn: "Y", filterRemainStatus: "INITIAL", filterRemain: 0 },
+        { supplyNm: "Max2 Filter", filterRemainStatus: "REPLACE_IMMEDIATELY", filterRemain: 0 },
+      ],
+      { "0011": 34, "0012": 100 },
+    ),
+    { pre_filter_life: null, max2_filter_life: 0 },
+  );
+  assert.deepStrictEqual(
+    plugin.__buildFilterState(
+      [
+        { supplyNm: "Pre-Filter", preFilterYn: "Y", filterRemainStatus: "NORMAL", filterRemain: 42 },
+        { supplyNm: "Max2 Filter", filterRemainStatus: "NORMAL", filterRemain: "57" },
+      ],
+      {},
+    ),
+    { pre_filter_life: 42, max2_filter_life: 57 },
+  );
+  assert.deepStrictEqual(
+    plugin.__buildFilterState(undefined, { "0011": 34, "0012": 100 }),
+    { pre_filter_life: 66, max2_filter_life: 0 },
+  );
+  assert.deepStrictEqual(plugin.__buildFilterState(undefined), {
+    pre_filter_life: null,
+    max2_filter_life: null,
+  });
+});
+
+test("AQI maps model-capable PM readings and the vendor grade without inventing values", () => {
+  assert.deepStrictEqual(
+    plugin.__buildAqiState({ "000E": 1, "002F": 1 }, { "0001": 1, "0002": 3 }, "AP-1720G"),
+    { aqi_present: true, pm25: 1, pm10: 3 },
+  );
+  // Relative-reading models expose no PM rows; the grade still counts.
+  assert.deepStrictEqual(
+    plugin.__buildAqiState({ "000E": 2 }, { "0001": 31, "0002": 12 }, "AP-2015E"),
+    { aqi_present: true, pm25: null, pm10: null },
+  );
+  // Unknown model: no PM rows and no grade → nothing claims air quality.
+  assert.deepStrictEqual(
+    plugin.__buildAqiState({}, { "0001": 31, "0002": 12 }, "AP-9999"),
+    { aqi_present: false, pm25: null, pm10: null },
+  );
+  // 250S with PM ≥ 12 but no grade still reports air quality present.
+  assert.deepStrictEqual(
+    plugin.__buildAqiState({}, { "0001": 31 }, "AP-1719A"),
+    { aqi_present: true, pm25: 31, pm10: null },
+  );
+  assert.deepStrictEqual(plugin.__buildAqiState(undefined, undefined, "AP-1720G"), {
     aqi_present: false,
     pm25: null,
     pm10: null,
